@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type Health = { status: string; service: string; version: string; timestamp: string; integrations: Record<string, boolean> };
+type Health = { status: string; service: string; version: string; timestamp: string; accessControl?: boolean; integrations: Record<string, boolean> };
 type Tab = "overview" | "studio" | "agents" | "integrations" | "activity";
 const nav: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "◫" }, { id: "studio", label: "AI Studio", icon: "✳" },
@@ -21,6 +21,10 @@ export default function Home() {
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [access, setAccess] = useState<{configured:boolean;authenticated:boolean}>({configured:false,authenticated:false});
+  const [accessPassword, setAccessPassword] = useState("");
+  const [accessError, setAccessError] = useState("");
+  const [accessBusy, setAccessBusy] = useState(false);
   const [events, setEvents] = useState<string[]>(["DashForge workspace initialized", "Provider control plane loaded", "Security headers enabled"]);
   const [agentName, setAgentName] = useState("Research analyst");
   const [agents, setAgents] = useState(["Research analyst", "Data quality monitor", "Growth strategist"]);
@@ -32,6 +36,10 @@ export default function Home() {
     catch { setHealth(null); }
   }
   useEffect(() => {
+    fetch("/api/access", { cache: "no-store" })
+      .then(response => response.json())
+      .then(data => setAccess({ configured: !!data.configured, authenticated: !!data.authenticated }))
+      .catch(() => setAccess({ configured: false, authenticated: false }));
     refreshHealth();
     const id = setInterval(refreshHealth, 30000);
     try {
@@ -78,6 +86,23 @@ export default function Home() {
   }, [provider]);
 
   const configuredCount = useMemo(() => Object.values(health?.integrations || {}).filter(Boolean).length, [health]);
+  async function unlockWorkspace(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAccessBusy(true); setAccessError("");
+    try {
+      const response = await fetch("/api/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: accessPassword }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not unlock workspace.");
+      setAccess({ configured: true, authenticated: true });
+      setAccessPassword("");
+    } catch (e) { setAccessError(e instanceof Error ? e.message : "Access verification failed."); }
+    finally { setAccessBusy(false); }
+  }
+  async function lockWorkspace() {
+    await fetch("/api/access", { method: "DELETE" });
+    setAccess(old => ({ ...old, authenticated: false }));
+  }
+
   async function runPrompt() {
     if (!prompt.trim()) return;
     setBusy(true); setError(""); setAnswer("");
@@ -138,6 +163,7 @@ export default function Home() {
   }
 
   return <main className="shell">
+    {access.configured && !access.authenticated && <div className="access-overlay"><section className="access-dialog"><div className="brand-mark">D</div><div className="section-kicker">PROTECTED WORKSPACE</div><h2>Unlock DashForge</h2><p>Enter the workspace access password to use connected AI providers.</p><form onSubmit={unlockWorkspace}><input type="password" autoComplete="current-password" value={accessPassword} onChange={e=>setAccessPassword(e.target.value)} placeholder="Workspace access password" required maxLength={256}/><button className="button primary" disabled={accessBusy||!accessPassword}>{accessBusy?"Verifying…":"Unlock workspace"}</button></form>{accessError&&<p className="error-text">{accessError}</p>}</section></div>}
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark">D</div><div><strong>dashforge</strong><span>AI OPERATIONS</span></div></div>
       <div className="workspace"><span className="workspace-dot"/> Personal workspace <span className="chevron">⌄</span></div>
@@ -146,7 +172,7 @@ export default function Home() {
       <div className="sidebar-bottom"><div className="secure-label"><span className="pulse"/> Secure workspace</div><div className="user-row"><div className="avatar">C</div><div><b>Workspace owner</b><small>Administrator</small></div><span className="more">···</span></div></div>
     </aside>
     <section className="main">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{nav.find(n => n.id === tab)?.label}</b></div><div className="top-actions"><span className="live-status"><i/> System {health?.status === "ok" ? "operational" : "checking"}</span><button className="icon-button" onClick={refreshHealth} aria-label="Refresh status">↻</button><div className="avatar small">C</div></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{nav.find(n => n.id === tab)?.label}</b></div><div className="top-actions"><span className="live-status"><i/> System {health?.status === "ok" ? "operational" : "checking"}</span>{!access.configured&&<span className="access-warning">AI locked · access guard required</span>}{access.authenticated&&<button className="button secondary lock-button" onClick={lockWorkspace}>Lock workspace</button>}<button className="icon-button" onClick={refreshHealth} aria-label="Refresh status">↻</button><div className="avatar small">C</div></div></header>
       <div className="content">
         <div className="page-heading"><div><div className="eyebrow">COMMAND CENTER / 01</div><h1>{tab === "overview" ? "Your AI workspace" : nav.find(n => n.id === tab)?.label}</h1><p>{tab === "overview" ? "One place to orchestrate models, agents and business intelligence." : "Manage your connected AI capabilities from one secure workspace."}</p></div><div className="heading-actions"><button className="button secondary" onClick={refreshHealth}>↻ Refresh</button><button className="button primary" onClick={() => setTab("studio")}>＋ New AI run</button></div></div>
         {tab === "overview" && <>
