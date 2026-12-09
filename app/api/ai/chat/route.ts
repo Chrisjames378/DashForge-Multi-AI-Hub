@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type Provider = "google" | "xai";
+type Provider = "google" | "xai" | "gateway";
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,8 +18,8 @@ export async function POST(request: NextRequest) {
     const provider = body.provider as Provider;
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const requestedModel = typeof body.model === "string" ? body.model.trim() : "";
-    if (provider !== "google" && provider !== "xai") {
-      return NextResponse.json({ error: "Choose Google AI Studio or xAI Grok." }, { status: 400 });
+    if (provider !== "google" && provider !== "xai" && provider !== "gateway") {
+      return NextResponse.json({ error: "Choose Google AI Studio, xAI Grok or Vercel AI Gateway." }, { status: 400 });
     }
     if (requestedModel.length > 120 || (requestedModel && !/^[a-zA-Z0-9._:/-]+$/.test(requestedModel))) {
       return NextResponse.json({ error: "Model identifier is invalid." }, { status: 400 });
@@ -40,6 +40,24 @@ export async function POST(request: NextRequest) {
       if (!response.ok) return NextResponse.json({ error: data?.error?.message || "Google AI request failed." }, { status: response.status });
       const text = data?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("") || "The model returned no text.";
       return NextResponse.json({ provider, model: selectedModel, text });
+    }
+    if (provider === "gateway") {
+      const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+      if (!token) return NextResponse.json({ error: "Vercel AI Gateway is not configured. Add AI_GATEWAY_API_KEY or enable Vercel OIDC." }, { status: 503 });
+      const selectedModel = requestedModel || process.env.AI_GATEWAY_MODEL || "";
+      if (!selectedModel || !selectedModel.includes("/")) {
+        return NextResponse.json({ error: "Select a model from the live AI Gateway catalog." }, { status: 400 });
+      }
+      const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ model: selectedModel, messages: [{ role: "user", content: prompt }] }),
+        cache: "no-store", signal: AbortSignal.timeout(45000)
+      });
+      const data = await response.json();
+      if (!response.ok) return NextResponse.json({ error: data?.error?.message || "Vercel AI Gateway request failed." }, { status: response.status });
+      const text = data?.choices?.[0]?.message?.content || "The model returned no text.";
+      return NextResponse.json({ provider, model: data?.model || selectedModel, text, usage: data?.usage || null });
     }
     if (provider === "xai") {
       const key = process.env.XAI_API_KEY;
