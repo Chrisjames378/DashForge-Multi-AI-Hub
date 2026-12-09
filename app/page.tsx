@@ -120,7 +120,7 @@ export default function Home() {
         <div className="page-heading"><div><div className="eyebrow">COMMAND CENTER / 01</div><h1>{tab === "overview" ? "Your AI workspace" : nav.find(n => n.id === tab)?.label}</h1><p>{tab === "overview" ? "One place to orchestrate models, agents and business intelligence." : "Manage your connected AI capabilities from one secure workspace."}</p></div><div className="heading-actions"><button className="button secondary" onClick={refreshHealth}>↻ Refresh</button><button className="button primary" onClick={() => setTab("studio")}>＋ New AI run</button></div></div>
         {tab === "overview" && <>
           <div className="metric-grid">
-            <Metric label="Connected providers" value={String(configuredCount)} detail="of 5 integrations configured" icon="◈" />
+            <Metric label="Configured integrations" value={String(configuredCount)} detail="of 5 integrations with credentials" icon="◈" />
             <Metric label="Active agents" value={String(agents.length)} detail="Ready for configuration" icon="⌘" />
             <Metric label="Platform status" value={health?.status === "ok" ? "Healthy" : "Pending"} detail={health ? "Health endpoint responding" : "Waiting for health check"} icon="✳" />
             <Metric label="Workspace version" value={health?.version || "1.0.0"} detail="Build foundation" icon="⌁" />
@@ -140,5 +140,5 @@ export default function Home() {
 }
 
 function Metric({label,value,detail,icon}:{label:string;value:string;detail:string;icon:string}){return <div className="panel metric"><div className="metric-top"><span>{label}</span><b>{icon}</b></div><strong>{value}</strong><small>{detail}</small></div>}
-function IntegrationRow({name,detail,ready}:{name:string;detail:string;ready:boolean}){return <div className="integration-row"><div><b>{name}</b><small>{detail}</small></div><span className={ready?"status ready":"status pending"}>{ready?"Connected":"Needs setup"}</span></div>}
-function IntegrationCard({name,keyName,ready,description}:{name:string;keyName:string;ready:boolean;description:string}){return <div className="integration-card"><div className="integration-card-head"><h3>{name}</h3><span className={ready?"status ready":"status pending"}>{ready?"Connected":"Not configured"}</span></div><p>{description}</p><code>{keyName}</code><small>Set in Vercel → Project → Settings → Environment Variables.</small></div>}
+function IntegrationRow({name,detail,ready}:{name:string;detail:string;ready:boolean}){return <div className="integration-row"><div><b>{name}</b><small>{detail}</small></div><span className={ready?"status ready":"status pending"}>{ready?"Configured":"Needs setup"}</span></div>}
+function IntegrationCard({name,keyName,ready,description}:{name:string;keyName:string;ready:boolean;description:string}){return <div className="integration-card"><div className="integration-card-head"><h3>{name}</h3><span className={ready?"status ready":"status pending"}>{ready?"Configured":"Not configured"}</span></div><p>{description}</p><code>{keyName}</code><small>Set in Vercel → Project → Settings → Environment Variables.</small></div>}
