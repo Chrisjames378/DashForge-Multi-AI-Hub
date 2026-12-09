@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { accessCookieName, isAccessConfigured, verifyAccessToken } from "@/lib/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  if (!isAccessConfigured()) return NextResponse.json({ error: "AI access is locked until DASHFORGE_ACCESS_PASSWORD and DASHFORGE_ACCESS_SECRET are configured." }, { status: 503 });
+  if (!verifyAccessToken(request.cookies.get(accessCookieName)?.value)) return NextResponse.json({ error: "Sign in to the protected workspace before discovering models." }, { status: 401 });
   const provider = request.nextUrl.searchParams.get("provider");
   if (provider !== "google" && provider !== "xai" && provider !== "gateway") {
     return NextResponse.json({ error: "Choose provider=google, xai or gateway." }, { status: 400 });
