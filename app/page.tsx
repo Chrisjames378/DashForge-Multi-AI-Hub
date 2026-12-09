@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Health = { status: string; service: string; version: string; timestamp: string; integrations: Record<string, boolean> };
+type Tab = "overview" | "studio" | "agents" | "integrations" | "activity";
+const nav: { id: Tab; label: string; icon: string }[] = [
+  { id: "overview", label: "Overview", icon: "◫" }, { id: "studio", label: "AI Studio", icon: "✳" },
+  { id: "agents", label: "Agent lab", icon: "⌘" }, { id: "integrations", label: "Integrations", icon: "⌁" },
+  { id: "activity", label: "Activity", icon: "◷" }
+];
+
+export default function Home() {
+  const [tab, setTab] = useState<Tab>("overview");
+  const [health, setHealth] = useState<Health | null>(null);
+  const [provider, setProvider] = useState<"google" | "xai">("google");
+  const [model, setModel] = useState("gemini-2.5-flash");
+  const [prompt, setPrompt] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [events, setEvents] = useState<string[]>(["DashForge workspace initialized", "Provider control plane loaded", "Security headers enabled"]);
+  const [agentName, setAgentName] = useState("Research analyst");
+  const [agents, setAgents] = useState(["Research analyst", "Data quality monitor", "Growth strategist"]);
+
+  async function refreshHealth() {
+    try { const r = await fetch("/api/health", { cache: "no-store" }); setHealth(await r.json()); }
+    catch { setHealth(null); }
+  }
+  useEffect(() => { refreshHealth(); const id = setInterval(refreshHealth, 30000); return () => clearInterval(id); }, []);
+  useEffect(() => { setModel(provider === "google" ? "gemini-2.5-flash" : "grok-3-mini"); }, [provider]);
+
+  const configuredCount = useMemo(() => Object.values(health?.integrations || {}).filter(Boolean).length, [health]);
+  async function runPrompt() {
+    if (!prompt.trim()) return;
+    setBusy(true); setError(""); setAnswer("");
+    try {
+      const response = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider, model, prompt }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "AI request failed");
+      setAnswer(data.text);
+      setEvents(old => [`${provider === "google" ? "Gemini" : "Grok"} completed a generation · ${new Date().toLocaleTimeString()}`, ...old].slice(0, 12));
+    } catch (e) { setError(e instanceof Error ? e.message : "Unexpected error"); }
+    finally { setBusy(false); }
+  }
+  function addAgent() {
+    const name = agentName.trim();
+    if (name && !agents.includes(name)) { setAgents(old => [...old, name]); setEvents(old => [`Agent created: ${name}`, ...old]); }
+  }
+
+  return <main className="shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark">D</div><div><strong>dashforge</strong><span>AI OPERATIONS</span></div></div>
+      <div className="workspace"><span className="workspace-dot"/> Personal workspace <span className="chevron">⌄</span></div>
+      <p className="nav-caption">WORKSPACE</p>
+      <nav>{nav.map(item => <button key={item.id} className={tab === item.id ? "nav-item active" : "nav-item"} onClick={() => setTab(item.id)}><span className="nav-icon">{item.icon}</span>{item.label}{item.id === "studio" && <span className="nav-pill">LIVE</span>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="secure-label"><span className="pulse"/> Secure workspace</div><div className="user-row"><div className="avatar">C</div><div><b>Workspace owner</b><small>Administrator</small></div><span className="more">···</span></div></div>
+    </aside>
+    <section className="main">
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{nav.find(n => n.id === tab)?.label}</b></div><div className="top-actions"><span className="live-status"><i/> System {health?.status === "ok" ? "operational" : "checking"}</span><button className="icon-button" onClick={refreshHealth} aria-label="Refresh status">↻</button><div className="avatar small">C</div></div></header>
+      <div className="content">
+        <div className="page-heading"><div><div className="eyebrow">COMMAND CENTER / 01</div><h1>{tab === "overview" ? "Your AI workspace" : nav.find(n => n.id === tab)?.label}</h1><p>{tab === "overview" ? "One place to orchestrate models, agents and business intelligence." : "Manage your connected AI capabilities from one secure workspace."}</p></div><div className="heading-actions"><button className="button secondary" onClick={refreshHealth}>↻ Refresh</button><button className="button primary" onClick={() => setTab("studio")}>＋ New AI run</button></div></div>
+        {tab === "overview" && <>
+          <div className="metric-grid">
+            <Metric label="Connected providers" value={String(configuredCount)} detail="of 5 integrations configured" icon="◈" />
+            <Metric label="Active agents" value={String(agents.length)} detail="Ready for configuration" icon="⌘" />
+            <Metric label="Platform status" value={health?.status === "ok" ? "Healthy" : "Pending"} detail={health ? "Health endpoint responding" : "Waiting for health check"} icon="✳" />
+            <Metric label="Workspace version" value={health?.version || "1.0.0"} detail="Build foundation" icon="⌁" />
+          </div>
+          <div className="overview-grid"><section className="panel hero-panel"><div className="panel-top"><div><span className="section-kicker">MODEL PLAYGROUND</span><h2>Put your models to work.</h2><p>Run a prompt through Gemini or Grok without exposing provider credentials in the browser.</p></div><span className="sparkle">✳</span></div><div className="quick-run"><select value={provider} onChange={e => setProvider(e.target.value as "google" | "xai")}><option value="google">Google AI Studio · Gemini</option><option value="xai">xAI · Grok</option></select><input value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) runPrompt(); }} placeholder="Ask your AI workspace anything…" /><button className="button primary" onClick={runPrompt} disabled={busy || !prompt.trim()}>{busy ? "Running…" : "Run prompt ↗"}</button></div>{error && <p className="error-text">{error}</p>}{answer && <div className="answer-box"><b>Model response</b><p>{answer}</p></div>}</section>
+          <section className="panel readiness"><div className="panel-title"><h3>Integration readiness</h3><span className="subtle">Live configuration</span></div><IntegrationRow name="Google AI Studio" detail="Gemini API" ready={!!health?.integrations.googleAIStudio} /><IntegrationRow name="xAI Grok" detail="Grok API" ready={!!health?.integrations.xaiGrok} /><IntegrationRow name="Vercel AI Gateway" detail="Model routing" ready={!!health?.integrations.vercelAIGateway} /><IntegrationRow name="Supabase" detail="Database & auth" ready={!!health?.integrations.supabase} /><IntegrationRow name="PayPal" detail="Billing & subscriptions" ready={!!health?.integrations.paypal} /><button className="text-link" onClick={() => setTab("integrations")}>Configure integrations ↗</button></section></div>
+          <div className="lower-grid"><section className="panel"><div className="panel-title"><h3>Agent fleet</h3><button className="text-link" onClick={() => setTab("agents")}>Manage agents ↗</button></div><div className="agent-list">{agents.slice(0,3).map((a,i)=><div className="agent-row" key={a}><div className="agent-symbol">{["⌘","◉","✳"][i%3]}</div><div><b>{a}</b><small>Workspace agent · Draft</small></div><span className="draft-tag">DRAFT</span></div>)}</div></section><section className="panel"><div className="panel-title"><h3>Recent activity</h3><button className="text-link" onClick={() => setTab("activity")}>View all ↗</button></div><div className="activity-list">{events.slice(0,4).map((e,i)=><div className="activity-row" key={e}><span className="activity-dot"/><span>{e}</span><small>{i===0?"Now":`${i*2}m`}</small></div>)}</div></section></div>
+        </>}
+        {tab === "studio" && <section className="panel studio-panel"><div className="section-kicker">MULTI-PROVIDER GENERATION</div><h2>AI Studio</h2><p className="muted">Connect Google AI Studio and xAI Grok through secure server-side API routes. Add provider keys in your deployment environment.</p><div className="provider-toggle"><button className={provider==="google"?"selected":""} onClick={()=>setProvider("google")}>✳ Google AI Studio</button><button className={provider==="xai"?"selected":""} onClick={()=>setProvider("xai")}>✦ xAI Grok</button></div><label className="field-label">MODEL</label><select className="model-select" value={model} onChange={e=>setModel(e.target.value)}>{(provider==="google"?["gemini-2.5-flash","gemini-2.5-pro"]:["grok-3-mini","grok-3"]).map(m=><option key={m}>{m}</option>)}</select><label className="field-label">PROMPT</label><textarea className="prompt-area" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Describe the task, analysis or workflow you want the model to perform…"/><button className="button primary" onClick={runPrompt} disabled={busy||!prompt.trim()}>{busy?"Generating…":"Run model ↗"}</button>{error&&<p className="error-text">{error}</p>}{answer&&<div className="answer-box"><b>Response · {model}</b><p>{answer}</p></div>}</section>}
+        {tab === "agents" && <><section className="panel"><div className="section-kicker">AUTOMATION WORKSPACE</div><h2>Agent lab</h2><p className="muted">Create and catalogue agent definitions. Execution permissions, tools and durable job orchestration are staged for the next integration phase.</p><div className="inline-form"><input value={agentName} onChange={e=>setAgentName(e.target.value)} placeholder="New agent name"/><button className="button primary" onClick={addAgent}>＋ Create agent</button></div></section><div className="agent-cards">{agents.map((a,i)=><div className="panel agent-card" key={a}><div className="agent-symbol large">{["⌘","◉","✳"][i%3]}</div><h3>{a}</h3><p className="muted">Agent definition · Draft</p><div className="card-foot"><span className="draft-tag">NOT DEPLOYED</span><span className="muted">Tools not yet connected</span></div></div>)}</div></>}
+        {tab === "integrations" && <section className="panel"><div className="section-kicker">CONNECTION CONTROL PLANE</div><h2>Integrations</h2><p className="muted">Credentials are read only on the server. Add secrets through Vercel project environment variables, then refresh this status.</p><div className="integration-grid"><IntegrationCard name="Google AI Studio" keyName="GOOGLE_AI_STUDIO_API_KEY" ready={!!health?.integrations.googleAIStudio} description="Gemini models, generation and multimodal workflows."/><IntegrationCard name="xAI Grok" keyName="XAI_API_KEY" ready={!!health?.integrations.xaiGrok} description="Grok model access and reasoning workflows."/><IntegrationCard name="Vercel AI Gateway" keyName="VERCEL_AI_GATEWAY_API_KEY" ready={!!health?.integrations.vercelAIGateway} description="Unified model routing, observability and provider flexibility."/><IntegrationCard name="Supabase" keyName="SUPABASE_URL + SUPABASE_ANON_KEY" ready={!!health?.integrations.supabase} description="Persistent Postgres data, authentication and realtime."/><IntegrationCard name="PayPal" keyName="PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET" ready={!!health?.integrations.paypal} description="Future subscription checkout and billing webhooks."/></div></section>}
+        {tab === "activity" && <section className="panel"><div className="section-kicker">WORKSPACE EVENT LOG</div><h2>Activity</h2><p className="muted">Recent events recorded in this browser session.</p><div className="activity-list full">{events.map((e,i)=><div className="activity-row" key={e}><span className="activity-dot"/><span>{e}</span><small>{i===0?"Just now":`${i*2} minutes ago`}</small></div>)}</div></section>}
+        <footer className="footer"><span>DashForge Multi-AI Hub</span><span>Protected by server-side credentials · <a href="/api/health" target="_blank" rel="noreferrer">Health API ↗</a></span></footer>
+      </div>
+    </section>
+  </main>;
+}
+
+function Metric({label,value,detail,icon}:{label:string;value:string;detail:string;icon:string}){return <div className="panel metric"><div className="metric-top"><span>{label}</span><b>{icon}</b></div><strong>{value}</strong><small>{detail}</small></div>}
+function IntegrationRow({name,detail,ready}:{name:string;detail:string;ready:boolean}){return <div className="integration-row"><div><b>{name}</b><small>{detail}</small></div><span className={ready?"status ready":"status pending"}>{ready?"Connected":"Needs setup"}</span></div>}
+function IntegrationCard({name,keyName,ready,description}:{name:string;keyName:string;ready:boolean;description:string}){return <div className="integration-card"><div className="integration-card-head"><h3>{name}</h3><span className={ready?"status ready":"status pending"}>{ready?"Connected":"Not configured"}</span></div><p>{description}</p><code>{keyName}</code><small>Set in Vercel → Project → Settings → Environment Variables.</small></div>}
