@@ -66,6 +66,7 @@ export default function Home() {
   }, [agents, events, browserDataLoaded]);
   useEffect(() => {
     let active = true;
+    if (!access.authenticated) { setModels([]); setModelLoading(false); return () => { active = false; }; }
     const fallback = provider === "google" ? "gemini-2.5-flash" : provider === "xai" ? "grok-3-mini" : "";
     setModel(fallback);
     setModelLoading(true);
@@ -83,7 +84,7 @@ export default function Home() {
       .catch(() => { if (active) setModels([]); })
       .finally(() => { if (active) setModelLoading(false); });
     return () => { active = false; };
-  }, [provider]);
+  }, [provider, access.authenticated]);
 
   const configuredCount = useMemo(() => Object.values(health?.integrations || {}).filter(Boolean).length, [health]);
   async function unlockWorkspace(event: React.FormEvent<HTMLFormElement>) {
