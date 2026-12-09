@@ -7,10 +7,23 @@ type Provider = "google" | "xai";
 
 export async function POST(request: NextRequest) {
   try {
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 64_000) {
+      return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+    }
     const body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Request body must be a JSON object." }, { status: 400 });
+    }
     const provider = body.provider as Provider;
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const requestedModel = typeof body.model === "string" ? body.model.trim() : "";
+    if (provider !== "google" && provider !== "xai") {
+      return NextResponse.json({ error: "Choose Google AI Studio or xAI Grok." }, { status: 400 });
+    }
+    if (requestedModel.length > 120 || (requestedModel && !/^[a-zA-Z0-9._:/-]+$/.test(requestedModel))) {
+      return NextResponse.json({ error: "Model identifier is invalid." }, { status: 400 });
+    }
     if (!prompt || prompt.length > 12000) {
       return NextResponse.json({ error: "Enter a prompt of up to 12,000 characters." }, { status: 400 });
     }
