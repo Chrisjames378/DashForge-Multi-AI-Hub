@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { accessCookieName, isAccessConfigured, verifyAccessToken } from "@/lib/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -6,6 +7,8 @@ export const dynamic = "force-dynamic";
 type Provider = "google" | "xai" | "gateway";
 
 export async function POST(request: NextRequest) {
+  if (!isAccessConfigured()) return NextResponse.json({ error: "AI access is locked until DASHFORGE_ACCESS_PASSWORD and DASHFORGE_ACCESS_SECRET are configured." }, { status: 503 });
+  if (!verifyAccessToken(request.cookies.get(accessCookieName)?.value)) return NextResponse.json({ error: "Sign in to the protected workspace before running AI requests." }, { status: 401 });
   try {
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (contentLength > 64_000) {
