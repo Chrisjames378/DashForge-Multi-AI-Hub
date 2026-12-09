@@ -22,3 +22,10 @@ Before enabling public sign-up or exposing paid AI generation:
 - Keep PayPal webhooks signature-verified and idempotent.
 
 Do not promote the preview branch to production until these checks pass.
+
+## Temporary preview access guard
+The AI generation and model-discovery routes require a signed, HTTP-only workspace access cookie. Configure these Vercel Preview variables before testing provider calls:
+- `DASHFORGE_ACCESS_PASSWORD`: unique password, at least 12 characters.
+- `DASHFORGE_ACCESS_SECRET`: cryptographically random secret, at least 32 characters (generate locally, e.g. `openssl rand -base64 48`).
+
+The session cookie is HTTP-only, Secure in production, SameSite=Strict and expires after 12 hours. Do not reuse a personal account password. This is a temporary single-workspace access gate, **not** a replacement for Supabase Auth, per-user identity, multi-tenant authorization or durable rate limiting. Do not enable public production traffic based on this guard alone.
