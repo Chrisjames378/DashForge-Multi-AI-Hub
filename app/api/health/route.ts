@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { isAccessConfigured } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   return NextResponse.json({
     status: "ok",
+    accessControl: isAccessConfigured(),
     service: "dashforge-multi-ai-hub",
     version: process.env.npm_package_version ?? "1.0.0",
     timestamp: new Date().toISOString(),
