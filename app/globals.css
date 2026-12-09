@@ -5,3 +5,5 @@
 @media(max-width:700px){.sidebar{width:62px;padding:18px 8px}.brand{padding:0 5px 25px}.brand>div:last-child,.workspace,.nav-caption,.nav-item:not(.active),.nav-item{font-size:0}.nav-item{justify-content:center;padding:12px 4px}.nav-icon{font-size:18px}.nav-pill,.sidebar-bottom .secure-label,.user-row>div:not(.avatar),.more{display:none}.user-row{justify-content:center}.content{padding:24px 14px}.topbar{padding:0 14px}.page-heading{align-items:flex-start;gap:12px;flex-direction:column}.heading-actions{width:100%}.metric-grid{gap:8px}.metric{padding:13px}.metric strong{font-size:21px}.lower-grid,.agent-cards,.integration-grid{grid-template-columns:1fr}.quick-run{flex-wrap:wrap}.quick-run select,.quick-run input{width:100%;flex:auto}.quick-run .button{width:100%}.footer{gap:10px;flex-direction:column}.live-status{display:none}}
 
 .model-hint{display:block;color:#8290a5;font-size:10px;margin-top:7px}.studio-panel a{color:var(--cyan);text-decoration:none}.studio-panel a:hover{text-decoration:underline}
+
+.storage-note{color:#78899f;font-size:10px;margin:10px 0 0}.danger-link{color:#e69a9a}.danger-link:hover{color:#ffb7b7}
