@@ -152,9 +152,9 @@ export default function Home() {
       if (data?.schemaVersion !== 1 || !Array.isArray(data.agents) || !Array.isArray(data.events)) {
         throw new Error("This file is not a supported DashForge workspace backup.");
       }
-      const nextAgents = data.agents.filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0).map((item: string) => item.trim()).slice(0, 50);
-      const nextEvents = data.events.filter((item: unknown): item is string => typeof item === "string").slice(0, 50);
-      setAgents([...new Set(nextAgents)]);
+      const nextAgents: string[] = (data.agents as unknown[]).filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0).map((item: string) => item.trim()).slice(0, 50);
+      const nextEvents: string[] = (data.events as unknown[]).filter((item: unknown): item is string => typeof item === "string").slice(0, 50);
+      setAgents(Array.from(new Set<string>(nextAgents)));
       setEvents(["Workspace backup imported", ...nextEvents].slice(0, 50));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not import workspace backup.");
