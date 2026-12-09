@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Health = { status: string; service: string; version: string; timestamp: string; integrations: Record<string, boolean> };
 type Tab = "overview" | "studio" | "agents" | "integrations" | "activity";
@@ -25,6 +25,7 @@ export default function Home() {
   const [agentName, setAgentName] = useState("Research analyst");
   const [agents, setAgents] = useState(["Research analyst", "Data quality monitor", "Growth strategist"]);
   const [browserDataLoaded, setBrowserDataLoaded] = useState(false);
+  const backupInput = useRef<HTMLInputElement>(null);
 
   async function refreshHealth() {
     try { const r = await fetch("/api/health", { cache: "no-store" }); setHealth(await r.json()); }
@@ -105,6 +106,36 @@ export default function Home() {
     setAgents(old => old.filter(item => item !== name));
     setEvents(old => [`Agent template removed: ${name}`, ...old].slice(0, 50));
   }
+  function exportWorkspaceBackup() {
+    const payload = { schemaVersion: 1, exportedAt: new Date().toISOString(), agents, events };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `dashforge-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setEvents(old => ["Workspace backup exported", ...old].slice(0, 50));
+  }
+  async function importWorkspaceBackup(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 1_000_000) throw new Error("Backup must be smaller than 1 MB.");
+      const data = JSON.parse(await file.text());
+      if (data?.schemaVersion !== 1 || !Array.isArray(data.agents) || !Array.isArray(data.events)) {
+        throw new Error("This file is not a supported DashForge workspace backup.");
+      }
+      const nextAgents = data.agents.filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0).map((item: string) => item.trim()).slice(0, 50);
+      const nextEvents = data.events.filter((item: unknown): item is string => typeof item === "string").slice(0, 50);
+      setAgents([...new Set(nextAgents)]);
+      setEvents(["Workspace backup imported", ...nextEvents].slice(0, 50));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not import workspace backup.");
+    } finally {
+      event.target.value = "";
+    }
+  }
 
   return <main className="shell">
     <aside className="sidebar">
@@ -130,7 +161,7 @@ export default function Home() {
           <div className="lower-grid"><section className="panel"><div className="panel-title"><h3>Agent fleet</h3><button className="text-link" onClick={() => setTab("agents")}>Manage agents ↗</button></div><div className="agent-list">{agents.slice(0,3).map((a,i)=><div className="agent-row" key={a}><div className="agent-symbol">{["⌘","◉","✳"][i%3]}</div><div><b>{a}</b><small>Workspace agent · Draft</small></div><span className="draft-tag">DRAFT</span></div>)}</div></section><section className="panel"><div className="panel-title"><h3>Recent activity</h3><button className="text-link" onClick={() => setTab("activity")}>View all ↗</button></div><div className="activity-list">{events.slice(0,4).map((e,i)=><div className="activity-row" key={e}><span className="activity-dot"/><span>{e}</span><small>{i===0?"Now":`${i*2}m`}</small></div>)}</div></section></div>
         </>}
         {tab === "studio" && <section className="panel studio-panel"><div className="section-kicker">MULTI-PROVIDER GENERATION</div><h2>AI Studio</h2><p className="muted">Connect Google AI Studio and xAI Grok through secure server-side API routes. Add provider keys in your deployment environment. <a href="https://aistudio.google.com/apps" target="_blank" rel="noreferrer">Open Google AI Studio ↗</a></p><div className="provider-toggle"><button className={provider==="google"?"selected":""} onClick={()=>setProvider("google")}>✳ Google AI Studio</button><button className={provider==="xai"?"selected":""} onClick={()=>setProvider("xai")}>✦ xAI Grok</button></div><label className="field-label">MODEL</label><select className="model-select" value={model} onChange={e=>setModel(e.target.value)}>{(models.length ? models : (provider==="google"?["gemini-2.5-flash","gemini-2.5-pro"].map(id=>({id,name:id})):["grok-3-mini","grok-3"].map(id=>({id,name:id})))).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select><small className="model-hint">{modelLoading ? "Discovering available models…" : models.length ? `${models.length} models available from provider` : "Using default models until provider credentials are configured"}</small><label className="field-label">PROMPT</label><textarea className="prompt-area" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Describe the task, analysis or workflow you want the model to perform…"/><button className="button primary" onClick={runPrompt} disabled={busy||!prompt.trim()}>{busy?"Generating…":"Run model ↗"}</button>{error&&<p className="error-text">{error}</p>}{answer&&<div className="answer-box"><b>Response · {model}</b><p>{answer}</p></div>}</section>}
-        {tab === "agents" && <><section className="panel"><div className="section-kicker">AUTOMATION WORKSPACE</div><h2>Agent lab</h2><p className="muted">Create reusable agent templates and launch their tasks through Gemini or Grok. These are prompt-driven assistants, not autonomous background agents yet; tool permissions and durable job orchestration remain gated for the next phase.</p><div className="inline-form"><input value={agentName} onChange={e=>setAgentName(e.target.value)} maxLength={80} placeholder="New agent name"/><button className="button primary" onClick={addAgent} disabled={!agentName.trim()||agents.length>=50}>＋ Create agent</button></div><p className="storage-note">Agent templates and recent activity are saved locally in this browser. They are not yet synced across devices or users.</p></section><div className="agent-cards">{agents.map((a,i)=><div className="panel agent-card" key={a}><div className="agent-symbol large">{["⌘","◉","✳"][i%3]}</div><h3>{a}</h3><p className="muted">Reusable prompt template · Stored in this browser</p><div className="card-foot"><button className="text-link" onClick={()=>openAgent(a)}>Open in AI Studio ↗</button><button className="text-link danger-link" onClick={()=>removeAgent(a)} aria-label={`Remove ${a}`}>Remove</button></div></div>)}</div></>}
+        {tab === "agents" && <><section className="panel"><div className="section-kicker">AUTOMATION WORKSPACE</div><h2>Agent lab</h2><p className="muted">Create reusable agent templates and launch their tasks through Gemini or Grok. These are prompt-driven assistants, not autonomous background agents yet; tool permissions and durable job orchestration remain gated for the next phase.</p><div className="inline-form"><input value={agentName} onChange={e=>setAgentName(e.target.value)} maxLength={80} placeholder="New agent name"/><button className="button primary" onClick={addAgent} disabled={!agentName.trim()||agents.length>=50}>＋ Create agent</button></div><div className="backup-actions"><button className="button secondary" onClick={exportWorkspaceBackup}>Export workspace backup</button><button className="button secondary" onClick={()=>backupInput.current?.click()}>Import backup</button><input ref={backupInput} type="file" accept="application/json,.json" onChange={importWorkspaceBackup} hidden /></div><p className="storage-note">Agent templates and recent activity are saved locally in this browser. They are not yet synced across devices or users.</p></section><div className="agent-cards">{agents.map((a,i)=><div className="panel agent-card" key={a}><div className="agent-symbol large">{["⌘","◉","✳"][i%3]}</div><h3>{a}</h3><p className="muted">Reusable prompt template · Stored in this browser</p><div className="card-foot"><button className="text-link" onClick={()=>openAgent(a)}>Open in AI Studio ↗</button><button className="text-link danger-link" onClick={()=>removeAgent(a)} aria-label={`Remove ${a}`}>Remove</button></div></div>)}</div></>}
         {tab === "integrations" && <section className="panel"><div className="section-kicker">CONNECTION CONTROL PLANE</div><h2>Integrations</h2><p className="muted">Credentials are read only on the server. Add secrets through Vercel project environment variables, then refresh this status.</p><div className="integration-grid"><IntegrationCard name="Google AI Studio" keyName="GOOGLE_AI_STUDIO_API_KEY" ready={!!health?.integrations.googleAIStudio} description="Gemini models, generation and multimodal workflows."/><IntegrationCard name="xAI Grok" keyName="XAI_API_KEY" ready={!!health?.integrations.xaiGrok} description="Grok model access and reasoning workflows."/><IntegrationCard name="Vercel AI Gateway" keyName="VERCEL_AI_GATEWAY_API_KEY" ready={!!health?.integrations.vercelAIGateway} description="Unified model routing, observability and provider flexibility."/><IntegrationCard name="Supabase" keyName="SUPABASE_URL + SUPABASE_ANON_KEY" ready={!!health?.integrations.supabase} description="Persistent Postgres data, authentication and realtime."/><IntegrationCard name="PayPal" keyName="PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET" ready={!!health?.integrations.paypal} description="Future subscription checkout and billing webhooks."/></div></section>}
         {tab === "activity" && <section className="panel"><div className="section-kicker">WORKSPACE EVENT LOG</div><h2>Activity</h2><p className="muted">Recent events recorded in this browser session.</p><div className="activity-list full">{events.map((e,i)=><div className="activity-row" key={e}><span className="activity-dot"/><span>{e}</span><small>{i===0?"Just now":`${i*2} minutes ago`}</small></div>)}</div></section>}
         <footer className="footer"><span>DashForge Multi-AI Hub</span><span>Protected by server-side credentials · <a href="/api/health" target="_blank" rel="noreferrer">Health API ↗</a></span></footer>
