@@ -1,11 +1,30 @@
-<div align="center">
+# DashForge Multi-AI Hub
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A Next.js command centre for Google AI Studio (Gemini), xAI Grok, agent cataloguing and integration health.
 
-  <h1>Built with AI Studio</h2>
+## Features in this foundation
+- Responsive dashboard with Overview, AI Studio, Agent Lab, Integrations and Activity views.
+- Server-side Google AI Studio and xAI Grok API routes. Provider credentials are never sent to the browser.
+- Health endpoint reports configured integrations without exposing secret values.
+- Security response headers and prompt-size validation.
+- Vercel-ready Next.js deployment.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Local development
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Environment variables
+Set `GOOGLE_AI_STUDIO_API_KEY` and/or `XAI_API_KEY` on the server. Never use `NEXT_PUBLIC_` for secret credentials. Optional integrations are listed in `.env.example`.
 
-</div>
+## API
+- `GET /api/health` — service and integration readiness.
+- `POST /api/ai/chat` — JSON body: `{ "provider": "google" | "xai", "model": "...", "prompt": "..." }`.
+
+## Deployment safety
+The dashboard foundation is being developed on `feature/live-dashboard-foundation`. Production's `main` branch is unchanged. Configure provider credentials in Vercel Preview first, verify the health endpoint and run a live generation before merging or promoting to production.
+
+## Planned integration phases
+Persistent Supabase auth/database with RLS, durable agent execution and approvals, usage/cost telemetry, GitHub workflows, billing and PayPal webhooks, model gateway routing, and end-to-end tests.
