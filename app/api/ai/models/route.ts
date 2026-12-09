@@ -5,10 +5,23 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const provider = request.nextUrl.searchParams.get("provider");
-  if (provider !== "google" && provider !== "xai") {
-    return NextResponse.json({ error: "Choose provider=google or provider=xai." }, { status: 400 });
+  if (provider !== "google" && provider !== "xai" && provider !== "gateway") {
+    return NextResponse.json({ error: "Choose provider=google, xai or gateway." }, { status: 400 });
   }
   try {
+    if (provider === "gateway") {
+      const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+      if (!token) return NextResponse.json({ error: "Vercel AI Gateway is not configured. Add AI_GATEWAY_API_KEY or enable Vercel OIDC for this deployment." }, { status: 503 });
+      const response = await fetch("https://ai-gateway.vercel.sh/v1/models", {
+        headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(15000)
+      });
+      const data = await response.json();
+      if (!response.ok) return NextResponse.json({ error: data?.error?.message || "Could not list AI Gateway models." }, { status: response.status });
+      const models = (data.data || [])
+        .filter((item: { id?: string; type?: string }) => typeof item.id === "string" && item.id.includes("/") && (!item.type || item.type === "language"))
+        .map((item: { id: string }) => ({ id: item.id, name: item.id }));
+      return NextResponse.json({ provider, models });
+    }
     if (provider === "google") {
       const key = process.env.GOOGLE_AI_STUDIO_API_KEY;
       if (!key) return NextResponse.json({ error: "Google AI Studio is not configured." }, { status: 503 });
