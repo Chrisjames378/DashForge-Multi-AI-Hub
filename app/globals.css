@@ -9,3 +9,6 @@
 .storage-note{color:#78899f;font-size:10px;margin:10px 0 0}.danger-link{color:#e69a9a}.danger-link:hover{color:#ffb7b7}
 
 .backup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.backup-actions .button{font-size:10px}
+
+.access-warning{font-size:9px;color:#e8bd72;white-space:nowrap}.lock-button{padding:7px 9px;font-size:9px}.access-overlay{position:fixed;inset:0;z-index:1000;background:rgba(4,8,15,.78);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px}.access-dialog{width:min(420px,100%);background:#101a29;border:1px solid #2d4055;border-radius:14px;padding:28px;box-shadow:0 24px 90px #0009}.access-dialog .brand-mark{margin-bottom:20px}.access-dialog h2{margin:10px 0}.access-dialog p{color:#9eacc0;font-size:12px;line-height:1.6}.access-dialog form{display:flex;flex-direction:column;gap:10px;margin-top:18px}.access-dialog input{background:#091320;border:1px solid #2a3a4f;border-radius:7px;color:#e4edf8;padding:12px;font-size:12px;outline:none}.access-dialog .button{width:100%}
+@media(max-width:700px){.access-warning{display:none}.lock-button{display:none}}
