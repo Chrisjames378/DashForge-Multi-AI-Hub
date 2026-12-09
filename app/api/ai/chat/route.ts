@@ -10,18 +10,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const provider = body.provider as Provider;
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-    const model = typeof body.model === "string" ? body.model : "";
+    const requestedModel = typeof body.model === "string" ? body.model.trim() : "";
     if (!prompt || prompt.length > 12000) {
       return NextResponse.json({ error: "Enter a prompt of up to 12,000 characters." }, { status: 400 });
     }
     if (provider === "google") {
       const key = process.env.GOOGLE_AI_STUDIO_API_KEY;
       if (!key) return NextResponse.json({ error: "Google AI Studio is not configured. Add GOOGLE_AI_STUDIO_API_KEY in the deployment environment." }, { status: 503 });
-      const selectedModel = model || "gemini-2.5-flash";
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      const selectedModel = requestedModel || process.env.GOOGLE_AI_MODEL || "gemini-2.5-flash";
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(45000)
       });
       const data = await response.json();
       if (!response.ok) return NextResponse.json({ error: data?.error?.message || "Google AI request failed." }, { status: response.status });
@@ -31,18 +31,19 @@ export async function POST(request: NextRequest) {
     if (provider === "xai") {
       const key = process.env.XAI_API_KEY;
       if (!key) return NextResponse.json({ error: "xAI Grok is not configured. Add XAI_API_KEY in the deployment environment." }, { status: 503 });
-      const selectedModel = model || "grok-3-mini";
+      const selectedModel = requestedModel || process.env.XAI_MODEL || "grok-3-mini";
       const response = await fetch("https://api.x.ai/v1/chat/completions", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: JSON.stringify({ model: selectedModel, messages: [{ role: "user", content: prompt }], temperature: 0.4 }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(45000)
       });
       const data = await response.json();
       if (!response.ok) return NextResponse.json({ error: data?.error?.message || "xAI request failed." }, { status: response.status });
       return NextResponse.json({ provider, model: selectedModel, text: data?.choices?.[0]?.message?.content || "The model returned no text." });
     }
     return NextResponse.json({ error: "Choose Google AI Studio or xAI Grok." }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "The request could not be processed. Check the request and try again." }, { status: 500 });
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    return NextResponse.json({ error: timedOut ? "The AI provider timed out. Try again." : "The request could not be processed. Check the request and try again." }, { status: timedOut ? 504 : 500 });
   }
 }
